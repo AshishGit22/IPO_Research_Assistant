@@ -1,0 +1,20 @@
+# Packages needed for v1 (Core RAG in the terminal).
+# Install with:  pip install -r requirements.txt   (inside the activated .venv)
+
+# --- Step 4: read PDFs page by page ---
+pypdf
+
+# --- Step 5: split long text into overlapping chunks ---
+langchain-text-splitters
+
+# --- Step 6: embeddings (text -> numbers) and the vector index ---
+sentence-transformers      # runs the local bge-small model (also installs PyTorch)
+langchain-huggingface      # connects that model to LangChain
+faiss-cpu                  # fast similarity search
+langchain-community        # LangChain's FAISS wrapper (save / load / search)
+
+# --- Step 8: talk to the Gemini LLM ---
+langchain-google-genai
+
+# --- Step 3: read the API key from the .env file ---
+python-dotenv
