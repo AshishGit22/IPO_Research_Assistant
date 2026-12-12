@@ -3,3 +3,8 @@
 data/
 __pycache__/
 .DS_Store
+# Personal learning docs (kept local, not on GitHub)
+CLAUDE.md
+ROADMAP.md
+LEARNING.md
+docs/
