@@ -43,7 +43,7 @@ TOP_K = 4             # how many chunks to fetch for each question
 
 # Gemini model name. If Google retires this model, pick a current one from
 # the model list in Google AI Studio and change only this line.
-LLM_MODEL = "gemini-2.5-flash"
+LLM_MODEL = "gemini-3.5-flash"
 LLM_TEMPERATURE = 0.0  # 0 = stick closely to the text, no creativity
 
 # ---------------------------------------------------------------------------
