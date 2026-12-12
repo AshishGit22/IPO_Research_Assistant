@@ -1,0 +1,69 @@
+"""
+config.py — ALL project settings in one place.
+
+Other files import from here, for example:
+    from config import CHUNK_SIZE, PDF_DIR
+
+Want to try a different chunk size or model? Change it HERE, nowhere else.
+Secrets (the API key) are NOT written here. They are read from the .env file.
+"""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+# ---------------------------------------------------------------------------
+# Paths
+# ---------------------------------------------------------------------------
+# PROJECT_ROOT = the folder this config.py file lives in.
+# Building paths from here means the code works no matter which folder
+# you run it from.
+PROJECT_ROOT = Path(__file__).parent
+
+DATA_DIR = PROJECT_ROOT / "data"
+PDF_DIR = DATA_DIR / "pdfs"     # put DRHP PDFs here
+INDEX_DIR = DATA_DIR / "index"  # build_index.py saves the FAISS index here
+
+# ---------------------------------------------------------------------------
+# Chunking (Step 5)
+# ---------------------------------------------------------------------------
+CHUNK_SIZE = 1200     # max characters per chunk
+CHUNK_OVERLAP = 200   # characters shared between neighbouring chunks
+
+# ---------------------------------------------------------------------------
+# Embeddings (Step 6) — runs locally, no API key needed
+# ---------------------------------------------------------------------------
+EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
+
+# ---------------------------------------------------------------------------
+# Search + answer (Steps 6 and 8)
+# ---------------------------------------------------------------------------
+TOP_K = 4             # how many chunks to fetch for each question
+
+# Gemini model name. If Google retires this model, pick a current one from
+# the model list in Google AI Studio and change only this line.
+LLM_MODEL = "gemini-2.5-flash"
+LLM_TEMPERATURE = 0.0  # 0 = stick closely to the text, no creativity
+
+# ---------------------------------------------------------------------------
+# Secrets — read from .env, never written in code
+# ---------------------------------------------------------------------------
+# load_dotenv() reads the .env file and puts its lines into the environment
+# (the settings every running program can see). os.getenv() then reads one.
+load_dotenv(PROJECT_ROOT / ".env")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")  # None if .env is missing
+
+
+# ---------------------------------------------------------------------------
+# Quick self-test: run  python config.py
+# ---------------------------------------------------------------------------
+if __name__ == "__main__":
+    print("Project root :", PROJECT_ROOT)
+    print("PDF folder   :", PDF_DIR)
+    print("Index folder :", INDEX_DIR)
+    print("Chunk size   :", CHUNK_SIZE, "| overlap:", CHUNK_OVERLAP)
+    print("Embedding    :", EMBEDDING_MODEL)
+    print("LLM          :", LLM_MODEL)
+    # Never print the key itself, only whether it was found.
+    print("API key found:", "yes" if GOOGLE_API_KEY else "NO - check your .env file")
