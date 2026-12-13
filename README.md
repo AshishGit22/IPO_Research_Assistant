@@ -50,7 +50,6 @@ Requires Python 3.12+ and a free [Google AI Studio](https://aistudio.google.com)
 git clone https://github.com/AshishGit22/IPO_Research_Assistant.git
 cd IPO_Research_Assistant
 
-
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
