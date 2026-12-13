@@ -47,8 +47,9 @@ Google Gemini · pypdf
 Requires Python 3.12+ and a free [Google AI Studio](https://aistudio.google.com) API key.
 
 ```bash
-git clone https://github.com/<your-username>/ipo-research-assistant.git
-cd ipo-research-assistant
+git clone https://github.com/AshishGit22/IPO_Research_Assistant.git
+cd IPO_Research_Assistant
+
 
 python3 -m venv .venv
 source .venv/bin/activate
