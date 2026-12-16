@@ -1,4 +1,4 @@
-# Packages needed for v1 (Core RAG in the terminal).
+# Packages needed for the project (v1: terminal chatbot, v2: browser chat UI).
 # Install with:  pip install -r requirements.txt   (inside the activated .venv)
 
 # --- Step 4: read PDFs page by page ---
@@ -18,3 +18,6 @@ langchain-google-genai
 
 # --- Step 3: read the API key from the .env file ---
 python-dotenv
+
+# --- v2: chat UI in the browser ---
+streamlit
