@@ -4,7 +4,8 @@ A RAG (Retrieval-Augmented Generation) chatbot that answers questions about IPO
 **DRHP** (Draft Red Herring Prospectus) documents, **with page citations**, so every
 answer can be checked against the source.
 
-> **Status:** v1, a working terminal chatbot. More versions are planned (see the end of this page).
+> **Status:** v2, a chat app in the browser (Streamlit) plus a terminal version.
+> More versions are planned (see the end of this page).
 
 ## Example
 
@@ -40,7 +41,7 @@ ask.py:          question ─► search index (top 4 chunks) ─► prompt + Gem
 ## Tech stack
 
 Python · LangChain · FAISS · Hugging Face sentence-transformers (bge-small) ·
-Google Gemini · pypdf
+Google Gemini · pypdf · Streamlit
 
 ## Setup
 
@@ -65,7 +66,11 @@ cp .env.example .env        # then put your Gemini key in .env
    ```bash
    python build_index.py
    ```
-3. Ask questions:
+3. Ask questions in the browser (opens a chat page at http://localhost:8501):
+   ```bash
+   streamlit run app.py
+   ```
+   or in the terminal:
    ```bash
    python ask.py
    ```
@@ -77,6 +82,7 @@ All settings (chunk size, number of chunks retrieved, model names) are in [confi
 ```
 ├── config.py            All settings in one place
 ├── build_index.py       Entry point: PDFs → index
+├── app.py               Entry point: chat in the browser (Streamlit)
 ├── ask.py               Entry point: chat in the terminal
 ├── rag/
 │   ├── load_pdf.py      PDF → pages (with page numbers)
@@ -88,16 +94,18 @@ All settings (chunk size, number of chunks retrieved, model names) are in [confi
 ```
 
 Each file in `rag/` does one job and can be tested on its own, e.g. `python -m rag.chunker`.
+`app.py` and `ask.py` contain no RAG logic: both only call `answer_question()` from `rag/answer.py`.
 
-## Known limitations (v1)
+## Known limitations
 
 - **Tables:** `pypdf` flattens tables into jumbled text, so questions about figures in
   tables are sometimes answered as "not found".
 - **Vocabulary:** search works best with the DRHP's own wording. "Revenue from
   operations in Fiscal 2025" works; "turnover in FY25" may not.
-- One question at a time: no chat memory yet.
+- No chat memory yet: the chat history is shown on screen, but each question is
+  answered on its own (a follow-up like "and in Fiscal 2024?" is not understood).
 
 ## Planned
 
-Streamlit chat UI · evaluation set with scores · FastAPI backend · Docker ·
+Evaluation set with scores · FastAPI backend · Docker ·
 hybrid search, reranking and better table handling · LangGraph agent with chat memory.
