@@ -12,7 +12,7 @@ import time
 
 import streamlit as st
 
-from config import INDEX_DIR
+from config import INDEX_DIR, LLM_MODEL
 from rag.answer import answer_question
 from rag.vector_store import load_vector_store
 
@@ -56,9 +56,17 @@ load_seconds = time.time() - start_time
 # st.caption = small grey text. store.index.ntotal = number of vectors (chunks) in FAISS.
 st.caption(f"Index ready: {store.index.ntotal} chunks · loaded in {load_seconds:.2f} seconds")
 
-
+# --- Sidebar: anything written with st.sidebar appears in the left panel ---
+st.sidebar.header("About")
+st.sidebar.write(f"Chunks in index: {store.index.ntotal}")
+st.sidebar.write(f"LLM model: {LLM_MODEL}")
 
 if 'messages' not in st.session_state:
+    st.session_state.messages = []
+
+# Clear chat: on the run right after the click, empty the history.
+# This must come BEFORE the loop below, so the empty list is what gets drawn.
+if st.sidebar.button("Clear chat"):
     st.session_state.messages = []
 
 for msg in st.session_state.messages:
