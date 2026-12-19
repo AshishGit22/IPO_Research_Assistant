@@ -40,7 +40,24 @@ load_seconds = time.time() - start_time
 # st.caption = small grey text. store.index.ntotal = number of vectors (chunks) in FAISS.
 st.caption(f"Index ready: {store.index.ntotal} chunks · loaded in {load_seconds:.2f} seconds")
 
-# Temporary: just to trigger re-runs. Step 4 replaces this with the chat layout.
-question = st.text_input("Ask a question (answers come in Step 5)")
+
+
+if 'messages' not in st.session_state:
+    st.session_state.messages = []
+
+for msg in st.session_state.messages:
+    with st.chat_message(msg['role']):
+        st.write(msg['content'])
+
+question = st.chat_input('Ask a question about IPO..')
+
 if question:
-    st.write("You asked:", question)
+    st.session_state.messages.append({'role':'user','content':question})
+    with st.chat_message('user'):
+        st.write(question)
+
+    reply = f'you said : {question}'
+
+    st.session_state.messages.append({'role':'assistant','content':reply})
+    with st.chat_message('assistant'):
+        st.write(reply)
