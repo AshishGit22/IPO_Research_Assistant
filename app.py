@@ -13,6 +13,7 @@ import time
 import streamlit as st
 
 from config import INDEX_DIR
+from rag.answer import answer_question
 from rag.vector_store import load_vector_store
 
 # Browser tab title and icon. Must be the first Streamlit command in the script.
@@ -24,6 +25,18 @@ st.set_page_config(page_title="IPO Research Assistant", page_icon="📄")
 @st.cache_resource(show_spinner="Loading the search index (first time only) ...")
 def get_store():
     return load_vector_store()
+
+
+def show_sources(sources):
+    """Show the pages that search retrieved for one answer.
+
+    sources is a list of dicts, e.g.
+        [{"source": "Jio DRHP.pdf", "pages": "page 103", "score": 0.446}, ...]
+
+    ✋ YOUR PART (Step 5): redesign how this looks. This plain version is a start.
+    """
+    pages = ", ".join(source["pages"] for source in sources)
+    st.caption(f"Sources: {pages}")
 
 
 st.title("IPO Research Assistant")
@@ -48,6 +61,9 @@ if 'messages' not in st.session_state:
 for msg in st.session_state.messages:
     with st.chat_message(msg['role']):
         st.write(msg['content'])
+        # Old user messages have no "sources" key, so .get() returns None for them.
+        if msg.get('sources'):
+            show_sources(msg['sources'])
 
 question = st.chat_input('Ask a question about IPO..')
 
@@ -56,8 +72,20 @@ if question:
     with st.chat_message('user'):
         st.write(question)
 
-    reply = f'you said : {question}'
-
-    st.session_state.messages.append({'role':'assistant','content':reply})
     with st.chat_message('assistant'):
+        try:
+            # The spinner shows "Thinking..." while the code inside runs.
+            with st.spinner('Thinking...'):
+                result = answer_question(question, store)  # the same engine ask.py uses
+            reply = result['answer']
+            sources = result['sources']
+        except Exception as error:  # e.g. network problem or Gemini rate limit
+            reply = f'Sorry, something went wrong: {error}'
+            sources = []
+
         st.write(reply)
+        if sources:
+            show_sources(sources)
+
+    # Save the answer AND its sources, so they are redrawn on the next re-run.
+    st.session_state.messages.append({'role': 'assistant', 'content': reply, 'sources': sources})
