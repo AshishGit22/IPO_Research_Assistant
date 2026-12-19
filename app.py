@@ -35,8 +35,11 @@ def show_sources(sources):
 
     ✋ YOUR PART (Step 5): redesign how this looks. This plain version is a start.
     """
-    pages = ", ".join(source["pages"] for source in sources)
-    st.caption(f"Sources: {pages}")
+    # A closed box under the answer; the details show only when clicked.
+    with st.expander("Sources"):
+        for source in sources:
+            # One line per retrieved chunk, e.g. "Jio DRHP.pdf | page 103 | score 0.446"
+            st.write(f"{source['source']} | {source['pages']} | score {source['score']:.3f}")
 
 
 st.title("IPO Research Assistant")
