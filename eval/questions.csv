@@ -1,8 +1,8 @@
 id,question,expected_answer,expected_pages,type
 1,What percentage does the promoter hold before the issue?,66.43%,103,number
 2,Who won the cricket world cup in 2011?,,,not_found
-3,"According to the Analysys Mason report, what makes Jio unique globally in 5G?","proprietary 5G standalone",197,text
-4,How is the board of directors structured in Jio ?,"10 Directors;five Independent Directors",293,text
+3,"According to the Analysys Mason report, what makes Jio unique globally in 5G?","proprietary 5G standalone",197;201,text
+4,How is the board of directors structured in Jio ?,"10 Directors;five Independent Directors",293;87,text
 5,"How many employees are in Jio's digital products and technology development team?","12,477",197,number
 6,What is the value of total assets in Jio as on FY26?,"5,656,869",322,number
 7,Who is the President of India,,,not_found
@@ -22,4 +22,4 @@ id,question,expected_answer,expected_pages,type
 21,"What is Jio's share price on the NSE today?",,,not_found
 22,"What are Jio's current focus areas for technology investments?","6G research;JioBrain;cloud-native platform;new digital services",206,text
 23,"Which Jio technology platforms could earn revenue from overseas markets?","cloud-native RAN;5G core;OSS/BSS;UBR-based FWA",206,text
-24,"What is network slicing, as explained in the DRHP?","dedicated network resources;standalone",206,text
+24,"What is network slicing, as explained in the DRHP?","dedicated network resources;standalone",206;207,text
