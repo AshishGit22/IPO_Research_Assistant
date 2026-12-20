@@ -39,7 +39,7 @@ EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # ---------------------------------------------------------------------------
 # Search + answer (Steps 6 and 8)
 # ---------------------------------------------------------------------------
-TOP_K = 4             # how many chunks to fetch for each question
+TOP_K = 15             # how many chunks to fetch for each question
 
 # Gemini model name. If Google retires this model, pick a current one from
 # the model list in Google AI Studio and change only this line.
