@@ -1,0 +1,8 @@
+id,question,expected_answer,expected_pages,type
+1,What percentage does the promoter hold before the issue?,66.43%,103,number
+2,Who won the cricket world cup in 2011?,,,not_found
+3,"According to the Analysys Mason report, what makes Jio unique globally in 5G?","proprietary 5G standalone",197,text
+4,How is the board of directors structured in Jio ?,"10 Directors;five Independent Directors",293,text
+5,"How many employees are in Jio's digital products and technology development team?","12,477",197,number
+6,What is the value of total assets in Jio as on FY26?,"5,656,869",322,number
+7,Who is the President of India,,,not_found
