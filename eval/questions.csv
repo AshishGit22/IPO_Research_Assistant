@@ -6,3 +6,20 @@ id,question,expected_answer,expected_pages,type
 5,"How many employees are in Jio's digital products and technology development team?","12,477",197,number
 6,What is the value of total assets in Jio as on FY26?,"5,656,869",322,number
 7,Who is the President of India,,,not_found
+8,What is the revenue from operations in FY25?,"1,141,413",117,number
+9,"What is the value of Property, Plant and Equipment as at March 31, 2026 (in ₹ million)?","2,509,916",75,number
+10,"What were Jio's Total Non-Current Assets as at March 31, 2025 (in ₹ million)?","5,253,205",75,number
+11,"What were the Total Non-Current Liabilities in FY26?","2,113,371",75,number
+12,"What was Jio's total customer base as at March 31, 2026 (in millions)?","524.4",189,number
+13,"What was Jio's ARPU for the exit quarter of Fiscal 2024 (₹ per month)?","181.7",189,number
+14,"What was Jio's total data traffic in Fiscal 2025 (in billion GBs)?","184.5",189,number
+15,"Which digital entertainment services does Jio offer to consumers?","JioTV+;JioSaavn;JioGames;JioHotstar",200,text
+16,"Which partners does Jio work with to provide Cloud and Security solutions to businesses?","Microsoft;Google Cloud",200,text
+17,"What are the parts of Jio's multi-layered phygital network?","MyJio App;Jio Set-top-box and JioTV+;pan-India physical touchpoints",203,text
+18,"Why does Jio call itself a preferred Gateway to Digital India?","pan-India reach;highly engaged customer base;multi-layered access ecosystem",203,text
+19,"What is Reliance Enterprise Intelligence Limited, and what will Jio do with its products?","joint venture;Meta;enterprise AI",203,text
+20,"What is the Tata Motors total revenue in FY26?",,,not_found
+21,"What is Jio's share price on the NSE today?",,,not_found
+22,"What are Jio's current focus areas for technology investments?","6G research;JioBrain;cloud-native platform;new digital services",206,text
+23,"Which Jio technology platforms could earn revenue from overseas markets?","cloud-native RAN;5G core;OSS/BSS;UBR-based FWA",206,text
+24,"What is network slicing, as explained in the DRHP?","dedicated network resources;standalone",206,text
