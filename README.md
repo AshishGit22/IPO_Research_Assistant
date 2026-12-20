@@ -4,7 +4,8 @@ A RAG (Retrieval-Augmented Generation) chatbot that answers questions about IPO
 **DRHP** (Draft Red Herring Prospectus) documents, **with page citations**, so every
 answer can be checked against the source.
 
-> **Status:** v2, a chat app in the browser (Streamlit) plus a terminal version.
+> **Status:** v3, a chat app in the browser (Streamlit), a terminal version, and an
+> evaluation set that measures search and answer quality.
 > More versions are planned (see the end of this page).
 
 ## Example
@@ -27,7 +28,7 @@ If the answer is not in the document, the bot says so instead of guessing.
 
 ```
 build_index.py:  PDF ─► load pages ─► split into chunks ─► embed ─► save FAISS index
-ask.py:          question ─► search index (top 4 chunks) ─► prompt + Gemini ─► answer with pages
+ask.py:          question ─► search index (top 15 chunks) ─► prompt + Gemini ─► answer with pages
 ```
 
 1. **Load:** read the PDF page by page with `pypdf`, keeping page numbers.
@@ -35,7 +36,7 @@ ask.py:          question ─► search index (top 4 chunks) ─► prompt + Gem
    Each chunk remembers the page(s) it came from (`page_start` to `page_end`).
 3. **Embed:** turn each chunk into a vector with a local embedding model
    (`BAAI/bge-small-en-v1.5`, free and runs on CPU) and store it in a FAISS index.
-4. **Retrieve:** embed the question and find the 4 closest chunks.
+4. **Retrieve:** embed the question and find the 15 closest chunks.
 5. **Generate:** Gemini answers **only** from those chunks, citing a page for every fact.
 
 ## Tech stack
@@ -77,6 +78,27 @@ cp .env.example .env        # then put your Gemini key in .env
 
 All settings (chunk size, number of chunks retrieved, model names) are in [config.py](config.py).
 
+## Evaluation
+
+`eval/questions.csv` holds 24 questions with answers checked by hand in the DRHP
+(number, text, and "not found" questions). Two scripts measure the two halves of RAG
+separately, so a failure can be traced to search or to the LLM:
+
+```bash
+python -m eval.score_retrieval   # search only, free: is an expected page in the top chunks?
+python -m eval.score_answers     # search + Gemini: does the answer contain the key facts?
+```
+
+| Setting | Retrieval hit rate | Answer score* |
+|---|---|---|
+| `TOP_K = 4` | 45% (9/20) | 5/6 |
+| `TOP_K = 15` (current) | 65% (13/20) | 6/6 |
+
+\* Answer score is run on 6 questions (2 per type) to stay within the Gemini free tier.
+
+Hit rate stopped improving after 15 chunks (20 chunks also gave 65%), so `TOP_K = 15`
+was kept. The remaining misses are mostly questions about financial tables.
+
 ## Project structure
 
 ```
@@ -84,6 +106,10 @@ All settings (chunk size, number of chunks retrieved, model names) are in [confi
 ├── build_index.py       Entry point: PDFs → index
 ├── app.py               Entry point: chat in the browser (Streamlit)
 ├── ask.py               Entry point: chat in the terminal
+├── eval/
+│   ├── questions.csv        Test questions with expected answers and pages
+│   ├── score_retrieval.py   Retrieval hit rate (no LLM calls)
+│   └── score_answers.py     Answer score (calls Gemini)
 ├── rag/
 │   ├── load_pdf.py      PDF → pages (with page numbers)
 │   ├── chunker.py       Pages → overlapping chunks (with page ranges)
@@ -107,5 +133,5 @@ Each file in `rag/` does one job and can be tested on its own, e.g. `python -m r
 
 ## Planned
 
-Evaluation set with scores · FastAPI backend · Docker ·
+FastAPI backend · Docker ·
 hybrid search, reranking and better table handling · LangGraph agent with chat memory.
