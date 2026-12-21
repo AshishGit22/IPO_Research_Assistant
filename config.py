@@ -54,6 +54,14 @@ LLM_TEMPERATURE = 0.0  # 0 = stick closely to the text, no creativity
 load_dotenv(PROJECT_ROOT / ".env")
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")  # None if .env is missing
 
+# ---------------------------------------------------------------------------
+# API (v4) — where the Streamlit app finds the FastAPI backend
+# ---------------------------------------------------------------------------
+# Default = the API running on this computer (uvicorn api:app).
+# Can be changed without touching code by setting API_URL in .env (useful in v5, Docker).
+API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
+API_TIMEOUT = 180  # seconds to wait for an answer (Gemini can be slow)
+
 
 # ---------------------------------------------------------------------------
 # Quick self-test: run  python config.py

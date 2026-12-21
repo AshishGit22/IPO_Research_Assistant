@@ -46,7 +46,11 @@ class AskResponse(BaseModel):
 @app.get("/health")
 def health():
     """Check that the API is running, and whether the index is loaded."""
-    return {"status": "ok", "index_loaded": store is not None}
+    return {
+        "status": "ok",
+        "index_loaded": store is not None,
+        "chunks": store.index.ntotal if store is not None else 0,
+    }
 
 
 @app.post("/ask", response_model=AskResponse)

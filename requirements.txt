@@ -25,3 +25,4 @@ streamlit
 # --- v4: API backend ---
 fastapi
 uvicorn
+requests
