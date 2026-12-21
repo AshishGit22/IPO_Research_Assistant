@@ -7,16 +7,20 @@ Docs:  http://127.0.0.1:8000/docs
 Like app.py and ask.py, this file has no RAG logic: it only calls rag/ code.
 """
 
-from fastapi import FastAPI, HTTPException
+from pathlib import Path
+
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from langchain_google_genai.chat_models import (
     ChatGoogleGenerativeAIError,
     GoogleRateLimitError,
 )
 from pydantic import BaseModel
 
-from config import INDEX_DIR
+from config import INDEX_DIR, PDF_DIR
 from rag.answer import answer_question
-from rag.vector_store import load_vector_store
+from rag.chunker import chunk_pages
+from rag.load_pdf import load_all_pdfs
+from rag.vector_store import build_vector_store, load_vector_store, save_vector_store
 
 app = FastAPI(title="IPO Research Assistant API")
 
@@ -41,6 +45,12 @@ class Source(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source]
+
+
+class IngestResponse(BaseModel):
+    message: str
+    pdfs: int
+    chunks: int
 
 
 @app.get("/health")
@@ -84,3 +94,38 @@ def ask(request: AskRequest):
             detail=f"The language model is unavailable right now: {type(error).__name__}",
         )
     # Anything else is a real bug: FastAPI turns it into a 500 and logs the traceback.
+
+
+@app.post("/ingest", response_model=IngestResponse)
+def ingest(file: UploadFile = File(...)):
+    """Upload a DRHP PDF, then rebuild the index from ALL PDFs (takes about a minute per DRHP)."""
+    global store  # we replace the index that /ask uses
+
+    # Keep only the file name (never trust a path sent by a client).
+    filename = Path(file.filename or "").name
+
+    # 400: the client sent something that is not a PDF
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Please upload a .pdf file.")
+    content = file.file.read()
+    if not content.startswith(b"%PDF"):  # every real PDF file starts with these bytes
+        raise HTTPException(status_code=400, detail="This file is not a valid PDF.")
+
+    # 1. Save it next to the other DRHPs (a file with the same name is replaced)
+    PDF_DIR.mkdir(parents=True, exist_ok=True)
+    (PDF_DIR / filename).write_bytes(content)
+
+    # 2-5. The same steps as build_index.py, for all PDFs in the folder
+    pages = load_all_pdfs(PDF_DIR)
+    chunks = chunk_pages(pages)
+    new_store = build_vector_store(chunks)
+    save_vector_store(new_store)
+
+    # 6. Swap in the new index: the next /ask uses it, no restart needed
+    store = new_store
+
+    return {
+        "message": f"Indexed {filename}",
+        "pdfs": len(list(PDF_DIR.glob("*.pdf"))),
+        "chunks": store.index.ntotal,
+    }
