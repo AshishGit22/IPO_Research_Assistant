@@ -4,8 +4,8 @@ A RAG (Retrieval-Augmented Generation) chatbot that answers questions about IPO
 **DRHP** (Draft Red Herring Prospectus) documents, **with page citations**, so every
 answer can be checked against the source.
 
-> **Status:** v3, a chat app in the browser (Streamlit), a terminal version, and an
-> evaluation set that measures search and answer quality.
+> **Status:** v4, a REST API (FastAPI) with a Streamlit chat app as its client,
+> plus a terminal version and an evaluation set that measures search and answer quality.
 > More versions are planned (see the end of this page).
 
 ## Example
@@ -28,7 +28,9 @@ If the answer is not in the document, the bot says so instead of guessing.
 
 ```
 build_index.py:  PDF ─► load pages ─► split into chunks ─► embed ─► save FAISS index
-ask.py:          question ─► search index (top 15 chunks) ─► prompt + Gemini ─► answer with pages
+answering:       question ─► search index (top 15 chunks) ─► prompt + Gemini ─► answer with pages
+
+app.py (Streamlit UI) ──HTTP/JSON──► api.py (FastAPI) ──► rag/ (the RAG engine)
 ```
 
 1. **Load:** read the PDF page by page with `pypdf`, keeping page numbers.
@@ -42,7 +44,7 @@ ask.py:          question ─► search index (top 15 chunks) ─► prompt + Ge
 ## Tech stack
 
 Python · LangChain · FAISS · Hugging Face sentence-transformers (bge-small) ·
-Google Gemini · pypdf · Streamlit
+Google Gemini · pypdf · FastAPI · Streamlit
 
 ## Setup
 
@@ -67,14 +69,33 @@ cp .env.example .env        # then put your Gemini key in .env
    ```bash
    python build_index.py
    ```
-3. Ask questions in the browser (opens a chat page at http://localhost:8501):
+3. Start the API (terminal 1):
+   ```bash
+   uvicorn api:app
+   ```
+   Interactive API docs: http://127.0.0.1:8000/docs
+4. Start the chat page (terminal 2), which opens at http://localhost:8501:
    ```bash
    streamlit run app.py
    ```
-   or in the terminal:
-   ```bash
-   python ask.py
-   ```
+   Or skip both and chat in the terminal: `python ask.py`
+
+### API endpoints
+
+| Method | Endpoint | Body | Returns |
+|---|---|---|---|
+| GET | `/health` | none | `{"status": "ok", "index_loaded": true, "chunks": 2015}` |
+| POST | `/ask` | `{"question": "..."}` | `{"answer": "...", "sources": [{"source", "pages", "score"}]}` |
+| POST | `/ingest` | a PDF file (multipart upload) | `{"message": "Indexed ...", "pdfs": 1, "chunks": 2015}` |
+
+Errors use standard status codes: `400` empty question or non-PDF upload, `422` wrong
+request shape, `503` no index yet or the LLM is unavailable (e.g. quota used up).
+
+```bash
+curl -X POST http://127.0.0.1:8000/ask \
+     -H "Content-Type: application/json" \
+     -d '{"question": "What percentage does the promoter hold before the issue?"}'
+```
 
 All settings (chunk size, number of chunks retrieved, model names) are in [config.py](config.py).
 
@@ -104,7 +125,8 @@ was kept. The remaining misses are mostly questions about financial tables.
 ```
 ├── config.py            All settings in one place
 ├── build_index.py       Entry point: PDFs → index
-├── app.py               Entry point: chat in the browser (Streamlit)
+├── api.py               Entry point: REST API (FastAPI): /health, /ask, /ingest
+├── app.py               Entry point: chat in the browser (Streamlit), calls the API
 ├── ask.py               Entry point: chat in the terminal
 ├── eval/
 │   ├── questions.csv        Test questions with expected answers and pages
@@ -120,7 +142,8 @@ was kept. The remaining misses are mostly questions about financial tables.
 ```
 
 Each file in `rag/` does one job and can be tested on its own, e.g. `python -m rag.chunker`.
-`app.py` and `ask.py` contain no RAG logic: both only call `answer_question()` from `rag/answer.py`.
+`api.py` and `ask.py` contain no RAG logic: both only call functions from `rag/`.
+`app.py` doesn't use `rag/` at all: it only talks to the API over HTTP.
 
 ## Known limitations
 
@@ -133,5 +156,5 @@ Each file in `rag/` does one job and can be tested on its own, e.g. `python -m r
 
 ## Planned
 
-FastAPI backend · Docker ·
+Docker ·
 hybrid search, reranking and better table handling · LangGraph agent with chat memory.
