@@ -21,3 +21,7 @@ python-dotenv
 
 # --- v2: chat UI in the browser ---
 streamlit
+
+# --- v4: API backend ---
+fastapi
+uvicorn
