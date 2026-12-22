@@ -1,0 +1,23 @@
+# .dockerignore: files Docker must NOT copy into the image.
+# Same idea as .gitignore, but for `docker build`.
+
+# Secrets: the API key is passed in when the container RUNS, never baked into the image
+.env
+
+# My Mac's virtual env: built for macOS, useless (and huge) inside a Linux container
+.venv/
+
+# PDFs and the FAISS index: large, and they change. Shared with the container as a volume instead
+data/
+
+# Git history and Python's cache files: not needed to run the app
+.git/
+__pycache__/
+*.pyc
+.DS_Store
+
+# Personal learning docs (not part of the app)
+CLAUDE.md
+ROADMAP.md
+LEARNING.md
+docs/
