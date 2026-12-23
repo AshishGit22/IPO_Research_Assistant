@@ -1,0 +1,40 @@
+# docker-compose.yml: run the whole app (API + chat page) with one command.
+#
+#   docker compose up --build    start both (and rebuild the image if code changed)
+#   docker compose down          stop and remove both containers
+#
+# Then open http://localhost:8501 (chat page) or http://localhost:8000/docs (API).
+
+services:
+
+  # --- The backend: FastAPI + RAG (same as `docker run` from Step 4) ---
+  api:
+    build: .                       # build the image from the Dockerfile in this folder
+    image: ipo-assistant           # ...and name it ipo-assistant
+    ports:
+      - "8000:8000"                # = -p 8000:8000  (Mac port : container port)
+    volumes:
+      - ./data:/app/data           # = -v  (PDFs + index stay on the Mac)
+    env_file: .env                 # = --env-file  (API key passed in at run time)
+    healthcheck:                   # Docker calls /health to know when the API is ready
+      # The slim image has no curl, so use a one-line Python request instead.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s                # check every 10 seconds
+      timeout: 5s
+      retries: 10
+      start_period: 60s            # give it time to load the embedding model and index
+
+  # --- The frontend: Streamlit, a client of the API ---
+  ui:
+    image: ipo-assistant           # the SAME image: it already contains app.py and streamlit
+    # Override the Dockerfile's CMD: start Streamlit instead of uvicorn.
+    # 0.0.0.0 for the same reason as uvicorn; headless = don't ask for an email on start.
+    command: ["streamlit", "run", "app.py", "--server.address", "0.0.0.0",
+              "--server.port", "8501", "--server.headless", "true"]
+    ports:
+      - "8501:8501"
+    environment:
+      - API_URL=http://api:8000    # the service NAME "api" is its address on compose's network
+    depends_on:
+      api:
+        condition: service_healthy # start the UI only after /health answers
