@@ -4,8 +4,8 @@ A RAG (Retrieval-Augmented Generation) chatbot that answers questions about IPO
 **DRHP** (Draft Red Herring Prospectus) documents, **with page citations**, so every
 answer can be checked against the source.
 
-> **Status:** v4, a REST API (FastAPI) with a Streamlit chat app as its client,
-> plus a terminal version and an evaluation set that measures search and answer quality.
+> **Status:** v5, a REST API (FastAPI) with a Streamlit chat app as its client, both
+> running in Docker with one command, plus an evaluation set that measures quality.
 > More versions are planned (see the end of this page).
 
 ## Example
@@ -44,7 +44,7 @@ app.py (Streamlit UI) ──HTTP/JSON──► api.py (FastAPI) ──► rag/ (
 ## Tech stack
 
 Python · LangChain · FAISS · Hugging Face sentence-transformers (bge-small) ·
-Google Gemini · pypdf · FastAPI · Streamlit
+Google Gemini · pypdf · FastAPI · Streamlit · Docker
 
 ## Setup
 
@@ -61,7 +61,35 @@ pip install -r requirements.txt
 cp .env.example .env        # then put your Gemini key in .env
 ```
 
-## Usage
+## Run with Docker (easiest)
+
+Requires only [Docker Desktop](https://www.docker.com/products/docker-desktop/) and a
+Gemini API key: no Python setup needed.
+
+```bash
+git clone https://github.com/AshishGit22/IPO_Research_Assistant.git
+cd IPO_Research_Assistant
+cp .env.example .env                 # then put your Gemini key in .env
+
+mkdir -p data/pdfs                   # put one or more DRHP PDFs in data/pdfs/
+docker compose run --rm api python build_index.py   # build the index (one time)
+
+docker compose up --build            # start the API + chat page
+```
+
+- Chat page: http://localhost:8501
+- API docs: http://localhost:8000/docs
+- Stop: `Ctrl+C`, then `docker compose down`
+
+How it is set up:
+- One image (`Dockerfile`) runs both services; it installs the CPU-only PyTorch, so no
+  GPU libraries are downloaded.
+- `docker-compose.yml` starts the `api` and `ui` containers. The UI reaches the API by its
+  service name (`http://api:8000`) and starts only after the API's `/health` check passes.
+- `data/` (PDFs + index) is shared from your machine, the API key is passed in from `.env`
+  at run time (never stored in the image), and the embedding model is cached in a volume.
+
+## Usage (without Docker)
 
 1. Put one or more DRHP PDFs in `data/pdfs/` (PDFs are not included in this repo;
    DRHPs are published on the SEBI website).
@@ -123,6 +151,8 @@ was kept. The remaining misses are mostly questions about financial tables.
 ## Project structure
 
 ```
+├── Dockerfile           Image recipe: Python + packages + code
+├── docker-compose.yml   Runs the api and ui containers together
 ├── config.py            All settings in one place
 ├── build_index.py       Entry point: PDFs → index
 ├── api.py               Entry point: REST API (FastAPI): /health, /ask, /ingest
@@ -156,5 +186,4 @@ Each file in `rag/` does one job and can be tested on its own, e.g. `python -m r
 
 ## Planned
 
-Docker ·
-hybrid search, reranking and better table handling · LangGraph agent with chat memory.
+Hybrid search, reranking and better table handling · LangGraph agent with chat memory.
