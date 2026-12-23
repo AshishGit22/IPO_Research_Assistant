@@ -15,6 +15,7 @@ services:
       - "8000:8000"                # = -p 8000:8000  (Mac port : container port)
     volumes:
       - ./data:/app/data           # = -v  (PDFs + index stay on the Mac)
+      - hf-cache:/root/.cache/huggingface   # keep the downloaded embedding model between runs
     env_file: .env                 # = --env-file  (API key passed in at run time)
     healthcheck:                   # Docker calls /health to know when the API is ready
       # The slim image has no curl, so use a one-line Python request instead.
@@ -38,3 +39,7 @@ services:
     depends_on:
       api:
         condition: service_healthy # start the UI only after /health answers
+
+# Named volumes: storage that Docker manages and keeps even after `docker compose down`.
+volumes:
+  hf-cache:
