@@ -1,13 +1,15 @@
 """
-score_retrieval.py — scores ONLY the search step (FAISS), no Gemini.
+score_retrieval.py — scores ONLY the search step, no Gemini.
 
 For each question in eval/questions.csv:
-  - run the search and get the top K chunks
-  - HIT  if any chunk covers at least one expected page
-  - MISS otherwise
+  - search ONCE for the top chunks
+  - find the RANK of the first chunk that covers an expected page
+    (rank 1 = the very first result; no such chunk = MISS)
 not_found questions are skipped (they have no expected page).
 
-Hit rate = hits / questions scored.
+hit@k = share of questions whose right chunk has rank <= k.
+  hit@15 answers "did the right page reach Gemini at all?"
+  hit@4  answers "was it near the TOP?" (a better search pushes it up)
 
 Run from the project root:
     python -m eval.score_retrieval
@@ -20,6 +22,9 @@ from config import TOP_K
 from rag.vector_store import load_vector_store, search
 
 QUESTIONS_FILE = Path(__file__).parent / "questions.csv"
+
+# The k values to report. TOP_K (what the app really uses) is always included.
+K_VALUES = sorted({1, 4, 8, TOP_K})
 
 
 def load_questions(path=QUESTIONS_FILE):
@@ -40,45 +45,67 @@ def chunk_covers(metadata, expected_pages):
     return any(start <= page <= end for page in expected_pages)
 
 
-def score_retrieval(store, questions, k=TOP_K):
-    """Search every question and return (hits, scored, misses)."""
-    hits = 0
-    scored = 0
-    misses = []  # keep details so we can study the failures
+def first_hit_rank(results, expected_pages):
+    """Rank (1, 2, 3 ...) of the first result covering an expected page, or None."""
+    for rank, (doc, _score) in enumerate(results, start=1):
+        if chunk_covers(doc.metadata, expected_pages):
+            return rank
+    return None
+
+
+def score_retrieval(store, questions, k_values=K_VALUES):
+    """Search every question once. Return (ranks, misses).
+
+    ranks:  {question id: rank or None}
+    misses: details of questions with no hit within TOP_K, to study the failures
+    """
+    max_k = max(k_values)
+    ranks = {}
+    misses = []
 
     for q in questions:
         if q["type"] == "not_found":
             continue  # nothing to find, so nothing to score here
 
         expected = parse_pages(q["expected_pages"])
-        results = search(store, q["question"], k=k)
-        found_ranges = [
-            (doc.metadata["page_start"], doc.metadata["page_end"])
-            for doc, _score in results
-        ]
+        results = search(store, q["question"], k=max_k)
+        rank = first_hit_rank(results, expected)
+        ranks[q["id"]] = rank
 
-        scored += 1
-        if any(chunk_covers(doc.metadata, expected) for doc, _score in results):
-            hits += 1
-            print(f"  HIT   Q{q['id']}")
+        if rank is not None and rank <= TOP_K:
+            print(f"  HIT   Q{q['id']:<3} rank {rank}")
         else:
             print(f"  MISS  Q{q['id']}")
+            found_ranges = [
+                (doc.metadata["page_start"], doc.metadata["page_end"])
+                for doc, _score in results[:6]
+            ]
             misses.append((q, expected, found_ranges))
 
-    return hits, scored, misses
+    return ranks, misses
+
+
+def hit_rate(ranks, k):
+    """Share of questions whose right chunk is in the top k."""
+    hits = sum(1 for rank in ranks.values() if rank is not None and rank <= k)
+    return hits, len(ranks)
 
 
 if __name__ == "__main__":
     questions = load_questions()
-    print(f"Loaded {len(questions)} questions. Searching top {TOP_K} chunks ...\n")
+    print(f"Loaded {len(questions)} questions. Searching top {max(K_VALUES)} chunks ...\n")
 
     store = load_vector_store()
-    hits, scored, misses = score_retrieval(store, questions)
+    ranks, misses = score_retrieval(store, questions)
 
-    print(f"\nRetrieval hit rate: {hits}/{scored} = {hits / scored:.0%}")
+    print("\nRetrieval hit rate:")
+    for k in K_VALUES:
+        hits, scored = hit_rate(ranks, k)
+        marker = "   <- TOP_K used by the app" if k == TOP_K else ""
+        print(f"  hit@{k:<3} {hits:>2}/{scored} = {hits / scored:.0%}{marker}")
 
     if misses:
-        print("\nMisses (expected page vs. pages actually retrieved):")
+        print(f"\nMisses within top {TOP_K} (expected page vs. first 6 pages retrieved):")
         for q, expected, found_ranges in misses:
             print(f"\n  Q{q['id']}: {q['question']}")
             print(f"    expected: {sorted(expected)}")
