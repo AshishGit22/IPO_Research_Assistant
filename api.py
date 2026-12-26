@@ -5,6 +5,9 @@ Run:   uvicorn api:app --reload
 Docs:  http://127.0.0.1:8000/docs
 
 Like app.py and ask.py, this file has no RAG logic: it only calls rag/ code.
+
+v6: the API serves ONE DRHP at a time (the "active" one) from the DRHP library
+(rag/library.py). Endpoints to list, select and upload DRHPs switch which one.
 """
 
 from pathlib import Path
@@ -16,20 +19,23 @@ from langchain_google_genai.chat_models import (
 )
 from pydantic import BaseModel
 
-from config import INDEX_DIR, PDF_DIR
 from rag.answer import answer_question
-from rag.chunker import chunk_pages
-from rag.load_pdf import load_all_pdfs
-from rag.vector_store import build_vector_store, load_vector_store, save_vector_store
+from rag.library import add_drhp, get_active, list_drhps, load_drhp, set_active
 
 app = FastAPI(title="IPO Research Assistant API")
 
-# Load the index ONCE, when the server starts.
-# If it hasn't been built yet, keep None: the API still starts, and /ask says why it can't answer.
-if (INDEX_DIR / "index.faiss").exists():
-    store = load_vector_store()
-else:
-    store = None
+# The DRHP being researched, loaded ONCE when the server starts.
+# If the library is empty, keep None: the API still starts, and /ask says why it can't answer.
+active_name = get_active()
+store = load_drhp(active_name) if active_name else None
+
+
+def activate(name):
+    """Load a DRHP's index and make it the one /ask uses (and remember it across restarts)."""
+    global active_name, store
+    store = load_drhp(name)
+    active_name = name
+    set_active(name)
 
 
 class AskRequest(BaseModel):
@@ -45,22 +51,50 @@ class Source(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     sources: list[Source]
+    drhp: str  # which DRHP answered, so the client can show it
+
+
+class SelectRequest(BaseModel):
+    name: str
+
+
+class LibraryResponse(BaseModel):
+    drhps: list[str]
+    active: str | None
 
 
 class IngestResponse(BaseModel):
     message: str
-    pdfs: int
+    name: str
+    already_in_library: bool
     chunks: int
 
 
 @app.get("/health")
 def health():
-    """Check that the API is running, and whether the index is loaded."""
+    """Check that the API is running, and which DRHP is loaded."""
     return {
         "status": "ok",
         "index_loaded": store is not None,
+        "active": active_name,
         "chunks": store.index.ntotal if store is not None else 0,
     }
+
+
+@app.get("/drhps", response_model=LibraryResponse)
+def drhps():
+    """List the DRHPs in the library, and which one is active."""
+    return {"drhps": list_drhps(), "active": active_name}
+
+
+@app.post("/drhps/select", response_model=LibraryResponse)
+def select_drhp(request: SelectRequest):
+    """Switch to another DRHP from the library (loads its saved index: seconds, no rebuild)."""
+    # 404: the client asked for something that does not exist
+    if request.name not in list_drhps():
+        raise HTTPException(status_code=404, detail=f"'{request.name}' is not in the library.")
+    activate(request.name)
+    return {"drhps": list_drhps(), "active": active_name}
 
 
 @app.post("/ask", response_model=AskResponse)
@@ -76,11 +110,12 @@ def ask(request: AskRequest):
     if store is None:
         raise HTTPException(
             status_code=503,
-            detail="No index found. Run `python build_index.py`, then restart the API.",
+            detail="No DRHP loaded. Upload one with /ingest.",
         )
 
     try:
-        return answer_question(question, store)
+        result = answer_question(question, store)
+        return {**result, "drhp": active_name}
     except GoogleRateLimitError:
         # 503: Gemini quota used up. Temporary, so the client should try later.
         raise HTTPException(
@@ -98,9 +133,11 @@ def ask(request: AskRequest):
 
 @app.post("/ingest", response_model=IngestResponse)
 def ingest(file: UploadFile = File(...)):
-    """Upload a DRHP PDF, then rebuild the index from ALL PDFs (takes about a minute per DRHP)."""
-    global store  # we replace the index that /ask uses
+    """Upload a DRHP PDF: add it to the library (builds its index, ~1-2 min) and make it active.
 
+    If the same file is already in the library (under any name), it is NOT rebuilt:
+    it is just selected.
+    """
     # Keep only the file name (never trust a path sent by a client).
     filename = Path(file.filename or "").name
 
@@ -111,21 +148,17 @@ def ingest(file: UploadFile = File(...)):
     if not content.startswith(b"%PDF"):  # every real PDF file starts with these bytes
         raise HTTPException(status_code=400, detail="This file is not a valid PDF.")
 
-    # 1. Save it next to the other DRHPs (a file with the same name is replaced)
-    PDF_DIR.mkdir(parents=True, exist_ok=True)
-    (PDF_DIR / filename).write_bytes(content)
+    try:
+        name, already = add_drhp(filename, content)
+    except ValueError as error:
+        # 409 Conflict: the request clashes with what is already there (same name, different file)
+        raise HTTPException(status_code=409, detail=str(error))
 
-    # 2-5. The same steps as build_index.py, for all PDFs in the folder
-    pages = load_all_pdfs(PDF_DIR)
-    chunks = chunk_pages(pages)
-    new_store = build_vector_store(chunks)
-    save_vector_store(new_store)
-
-    # 6. Swap in the new index: the next /ask uses it, no restart needed
-    store = new_store
-
+    activate(name)  # the next /ask uses this DRHP, no restart needed
+    message = f"{name} is already in your library: selected it." if already else f"Added {name} and selected it."
     return {
-        "message": f"Indexed {filename}",
-        "pdfs": len(list(PDF_DIR.glob("*.pdf"))),
+        "message": message,
+        "name": name,
+        "already_in_library": already,
         "chunks": store.index.ntotal,
     }
