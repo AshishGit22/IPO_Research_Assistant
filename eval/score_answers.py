@@ -23,7 +23,8 @@ import time
 from config import TOP_K
 from eval.score_retrieval import chunk_covers, load_questions, parse_pages
 from rag.answer import answer_question
-from rag.vector_store import load_vector_store, search
+from rag.hybrid import retrieve
+from rag.vector_store import load_vector_store
 
 QUESTIONS_PER_TYPE = 2   # 2 number + 2 text + 2 not_found = 6 Gemini calls. None = all.
 PAUSE_SECONDS = 5        # wait between Gemini calls (free tier rate limit)
@@ -66,7 +67,7 @@ def retrieval_result(store, question):
     if question["type"] == "not_found":
         return "-"
     expected = parse_pages(question["expected_pages"])
-    results = search(store, question["question"], k=TOP_K)
+    results = retrieve(store, question["question"], k=TOP_K)
     hit = any(chunk_covers(doc.metadata, expected) for doc, _score in results)
     return "HIT" if hit else "MISS"
 

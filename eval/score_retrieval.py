@@ -12,14 +12,17 @@ hit@k = share of questions whose right chunk has rank <= k.
   hit@4  answers "was it near the TOP?" (a better search pushes it up)
 
 Run from the project root:
-    python -m eval.score_retrieval
+    python -m eval.score_retrieval            # uses SEARCH_MODE from config.py
+    python -m eval.score_retrieval hybrid     # try another mode without editing config
 """
 
 import csv
+import sys
 from pathlib import Path
 
-from config import TOP_K
-from rag.vector_store import load_vector_store, search
+from config import SEARCH_MODE, TOP_K
+from rag.hybrid import retrieve
+from rag.vector_store import load_vector_store
 
 QUESTIONS_FILE = Path(__file__).parent / "questions.csv"
 
@@ -53,7 +56,7 @@ def first_hit_rank(results, expected_pages):
     return None
 
 
-def score_retrieval(store, questions, k_values=K_VALUES):
+def score_retrieval(store, questions, k_values=K_VALUES, mode=SEARCH_MODE):
     """Search every question once. Return (ranks, misses).
 
     ranks:  {question id: rank or None}
@@ -68,7 +71,7 @@ def score_retrieval(store, questions, k_values=K_VALUES):
             continue  # nothing to find, so nothing to score here
 
         expected = parse_pages(q["expected_pages"])
-        results = search(store, q["question"], k=max_k)
+        results = retrieve(store, q["question"], k=max_k, mode=mode)
         rank = first_hit_rank(results, expected)
         ranks[q["id"]] = rank
 
@@ -92,11 +95,12 @@ def hit_rate(ranks, k):
 
 
 if __name__ == "__main__":
+    mode = sys.argv[1] if len(sys.argv) > 1 else SEARCH_MODE
     questions = load_questions()
-    print(f"Loaded {len(questions)} questions. Searching top {max(K_VALUES)} chunks ...\n")
+    print(f"Loaded {len(questions)} questions. Search mode: {mode}. Top {max(K_VALUES)} chunks ...\n")
 
     store = load_vector_store()
-    ranks, misses = score_retrieval(store, questions)
+    ranks, misses = score_retrieval(store, questions, mode=mode)
 
     print("\nRetrieval hit rate:")
     for k in K_VALUES:

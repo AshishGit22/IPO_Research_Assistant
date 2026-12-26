@@ -27,3 +27,6 @@ fastapi
 uvicorn
 requests
 python-multipart
+
+# --- v6: better search ---
+rank_bm25

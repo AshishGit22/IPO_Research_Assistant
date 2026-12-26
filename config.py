@@ -41,6 +41,12 @@ EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # ---------------------------------------------------------------------------
 TOP_K = 15             # how many chunks to fetch for each question
 
+# v6: how to search. "semantic" = FAISS only (meaning).
+#                    "hybrid"   = FAISS + BM25 keywords, merged with RRF.
+SEARCH_MODE = "hybrid"
+HYBRID_CANDIDATES = 50  # hybrid: how many results to take from EACH search before merging
+RRF_K = 60              # hybrid: RRF smoothing constant (60 is the standard value)
+
 # Gemini model name. If Google retires this model, pick a current one from
 # the model list in Google AI Studio and change only this line.
 LLM_MODEL = "gemini-3.5-flash"

@@ -2,7 +2,7 @@
 rag/answer.py — ONE job: answer a question using the found chunks + Gemini.
 
 Steps inside answer_question():
-    1. search the FAISS index for the chunks closest to the question
+    1. search for the chunks closest to the question (rag/hybrid.py: retrieve)
     2. format those chunks into a "Context" text with page labels
     3. fill the prompt template (rag/prompt.py) with context + question
     4. send the prompt to Gemini and return its answer + the sources used
@@ -19,7 +19,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 
 from config import GOOGLE_API_KEY, LLM_MODEL, LLM_TEMPERATURE, TOP_K
 from rag.prompt import PROMPT_TEMPLATE
-from rag.vector_store import search
+from rag.hybrid import retrieve
 
 
 def format_pages(metadata):
@@ -59,7 +59,7 @@ def answer_question(question, store, k=TOP_K):
          "sources": [{"source": "Jio DRHP.pdf", "pages": "page 105", "score": 0.40}, ...]}
     """
     # 1. Retrieve: find the chunks closest in meaning to the question.
-    results = search(store, question, k=k)
+    results = retrieve(store, question, k=k)  # follows SEARCH_MODE in config.py
 
     # 2 + 3. Build the prompt: fill the {context} and {question} blanks.
     prompt = PROMPT_TEMPLATE.format(context=format_context(results), question=question)
