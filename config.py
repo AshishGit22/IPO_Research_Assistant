@@ -39,13 +39,19 @@ EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
 # ---------------------------------------------------------------------------
 # Search + answer (Steps 6 and 8)
 # ---------------------------------------------------------------------------
-TOP_K = 15             # how many chunks to fetch for each question
+TOP_K = 8             # how many chunks to fetch for each question
 
 # v6: how to search. "semantic" = FAISS only (meaning).
 #                    "hybrid"   = FAISS + BM25 keywords, merged with RRF.
 SEARCH_MODE = "hybrid"
 HYBRID_CANDIDATES = 50  # hybrid: how many results to take from EACH search before merging
 RRF_K = 60              # hybrid: RRF smoothing constant (60 is the standard value)
+
+# v6: reranking. A cross-encoder re-reads the candidates and re-sorts them.
+USE_RERANKER = True
+RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"  # small (~90 MB), runs on CPU
+# RERANKER_MODEL = "BAAI/bge-reranker-base"
+RERANK_CANDIDATES = 30  # from EACH search: these are pooled, then the reranker picks TOP_K
 
 # Gemini model name. If Google retires this model, pick a current one from
 # the model list in Google AI Studio and change only this line.

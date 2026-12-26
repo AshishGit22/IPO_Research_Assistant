@@ -2,9 +2,11 @@
 hybrid.py — ONE job: decide HOW to search, and merge results when using both searches.
 
 retrieve() is the single search function the rest of the project calls.
-It follows SEARCH_MODE in config.py:
+It follows SEARCH_MODE and USE_RERANKER in config.py:
     "semantic" -> FAISS only (meaning)
     "hybrid"   -> FAISS + BM25 keywords, merged with Reciprocal Rank Fusion (RRF)
+    + reranker -> instead of merging by rank, POOL the candidates from the search(es)
+                  and let the cross-encoder (rag/reranker.py) re-sort them by reading them
 
 RRF in one line: each chunk gets 1 / (RRF_K + rank) points from EACH list it appears in;
 add the points, sort by total. A chunk ranked well in BOTH lists rises to the top.
@@ -16,8 +18,16 @@ Test on its own:
 
 import sys
 
-from config import HYBRID_CANDIDATES, RRF_K, SEARCH_MODE, TOP_K
+from config import (
+    HYBRID_CANDIDATES,
+    RERANK_CANDIDATES,
+    RRF_K,
+    SEARCH_MODE,
+    TOP_K,
+    USE_RERANKER,
+)
 from rag.keyword_search import build_keyword_index
+from rag.reranker import rerank
 from rag.vector_store import search
 
 # The BM25 index is built once per store and reused (like @st.cache_resource).
@@ -43,13 +53,36 @@ def rrf_merge(result_lists, k, rrf_k=RRF_K):
     return [(docs[doc_id], points[doc_id]) for doc_id in best]
 
 
-def retrieve(store, question, k=TOP_K, mode=SEARCH_MODE):
+def pool_candidates(result_lists):
+    """Join several result lists into one, keeping each chunk only once."""
+    seen = set()
+    pooled = []
+    for results in result_lists:
+        for doc, score in results:
+            if doc.id not in seen:
+                seen.add(doc.id)
+                pooled.append((doc, score))
+    return pooled
+
+
+def retrieve(store, question, k=TOP_K, mode=SEARCH_MODE, use_reranker=USE_RERANKER):
     """Return the top k chunks as [(Document, score), ...], best first.
 
     Score meaning depends on the mode:
-      semantic: FAISS distance (LOWER = closer)
-      hybrid:   RRF points     (HIGHER = better)
+      semantic:      FAISS distance (LOWER = closer)
+      hybrid:        RRF points     (HIGHER = better)
+      with reranker: rerank score   (HIGHER = better)
     """
+    if mode not in ("semantic", "hybrid"):
+        raise ValueError(f"Unknown SEARCH_MODE: {mode!r} (use 'semantic' or 'hybrid')")
+
+    if use_reranker:
+        candidates = max(k, RERANK_CANDIDATES)
+        lists = [search(store, question, k=candidates)]
+        if mode == "hybrid":
+            lists.append(get_keyword_index(store).search(question, k=candidates))
+        return rerank(question, pool_candidates(lists), k=k)
+
     if mode == "semantic":
         return search(store, question, k=k)
 
@@ -58,8 +91,6 @@ def retrieve(store, question, k=TOP_K, mode=SEARCH_MODE):
         semantic_results = search(store, question, k=candidates)
         keyword_results = get_keyword_index(store).search(question, k=candidates)
         return rrf_merge([semantic_results, keyword_results], k=k)
-
-    raise ValueError(f"Unknown SEARCH_MODE: {mode!r} (use 'semantic' or 'hybrid')")
 
 
 if __name__ == "__main__":

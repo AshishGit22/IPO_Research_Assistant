@@ -12,15 +12,17 @@ hit@k = share of questions whose right chunk has rank <= k.
   hit@4  answers "was it near the TOP?" (a better search pushes it up)
 
 Run from the project root:
-    python -m eval.score_retrieval            # uses SEARCH_MODE from config.py
-    python -m eval.score_retrieval hybrid     # try another mode without editing config
+    python -m eval.score_retrieval                 # uses SEARCH_MODE / USE_RERANKER from config.py
+    python -m eval.score_retrieval hybrid          # try another mode without editing config
+    python -m eval.score_retrieval hybrid rerank   # ... with the reranker on
 """
 
 import csv
 import sys
+import time
 from pathlib import Path
 
-from config import SEARCH_MODE, TOP_K
+from config import SEARCH_MODE, TOP_K, USE_RERANKER
 from rag.hybrid import retrieve
 from rag.vector_store import load_vector_store
 
@@ -56,7 +58,7 @@ def first_hit_rank(results, expected_pages):
     return None
 
 
-def score_retrieval(store, questions, k_values=K_VALUES, mode=SEARCH_MODE):
+def score_retrieval(store, questions, k_values=K_VALUES, mode=SEARCH_MODE, use_reranker=USE_RERANKER):
     """Search every question once. Return (ranks, misses).
 
     ranks:  {question id: rank or None}
@@ -71,7 +73,7 @@ def score_retrieval(store, questions, k_values=K_VALUES, mode=SEARCH_MODE):
             continue  # nothing to find, so nothing to score here
 
         expected = parse_pages(q["expected_pages"])
-        results = retrieve(store, q["question"], k=max_k, mode=mode)
+        results = retrieve(store, q["question"], k=max_k, mode=mode, use_reranker=use_reranker)
         rank = first_hit_rank(results, expected)
         ranks[q["id"]] = rank
 
@@ -96,17 +98,22 @@ def hit_rate(ranks, k):
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else SEARCH_MODE
+    use_reranker = ("rerank" in sys.argv[2:]) if len(sys.argv) > 1 else USE_RERANKER
     questions = load_questions()
-    print(f"Loaded {len(questions)} questions. Search mode: {mode}. Top {max(K_VALUES)} chunks ...\n")
+    print(f"Loaded {len(questions)} questions. Search mode: {mode}"
+          f"{' + reranker' if use_reranker else ''}. Top {max(K_VALUES)} chunks ...\n")
 
     store = load_vector_store()
-    ranks, misses = score_retrieval(store, questions, mode=mode)
+    start_time = time.time()
+    ranks, misses = score_retrieval(store, questions, mode=mode, use_reranker=use_reranker)
+    seconds_per_question = (time.time() - start_time) / len(ranks)
 
     print("\nRetrieval hit rate:")
     for k in K_VALUES:
         hits, scored = hit_rate(ranks, k)
         marker = "   <- TOP_K used by the app" if k == TOP_K else ""
         print(f"  hit@{k:<3} {hits:>2}/{scored} = {hits / scored:.0%}{marker}")
+    print(f"  search time: {seconds_per_question:.2f} s per question")
 
     if misses:
         print(f"\nMisses within top {TOP_K} (expected page vs. first 6 pages retrieved):")
