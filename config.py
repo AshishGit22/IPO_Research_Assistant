@@ -82,6 +82,7 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")  # None if .env is missing
 # Can be changed without touching code by setting API_URL in .env (useful in v5, Docker).
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 API_TIMEOUT = 180  # seconds to wait for an answer (Gemini can be slow)
+INGEST_TIMEOUT = 900  # seconds to wait for an upload: building a DRHP's index takes minutes
 
 
 # ---------------------------------------------------------------------------

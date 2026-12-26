@@ -7,7 +7,7 @@ Every DRHP gets its own folder with its PDF, its own index, and a fingerprint:
     ├── active.txt                 the DRHP being researched right now
     ├── Jio DRHP/
     │   ├── Jio DRHP.pdf
-    │   ├── fingerprint.txt        SHA-256 of the PDF's bytes (spots duplicates)
+    │   ├── fingerprint.txt        SHA-256 of the PDF's TEXT (spots duplicates)
     │   └── index/                 FAISS index of THIS DRHP only
     └── Meesho DRHP/ ...
 
@@ -20,16 +20,25 @@ Test on its own:
 """
 
 import hashlib
+import io
+import logging
+import re
 import shutil
 import sys
 from pathlib import Path
 
 from config import INDEX_DIR, LIBRARY_DIR, PDF_DIR
+from pypdf import PdfReader
+
 from rag.chunker import chunk_pages
 from rag.load_pdf import load_pdf
 from rag.vector_store import build_vector_store, load_vector_store, save_vector_store
 
 ACTIVE_FILE = LIBRARY_DIR / "active.txt"
+
+# Some PDFs make pypdf print thousands of harmless "Ignoring wrong pointing object"
+# warnings while reading. Only show real errors.
+logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 
 # --- Where things live -------------------------------------------------------
@@ -58,17 +67,37 @@ def list_drhps():
 
 # --- Duplicates: compare CONTENT, not names ---------------------------------
 
+FINGERPRINT_VERSION = "text-v1:"  # marks fingerprints made from the PDF's text
+
+
 def fingerprint(content):
-    """SHA-256 of the file's bytes: the same file always gives the same 64 characters,
-    any other file (even 1 byte different) gives a completely different one."""
-    return hashlib.sha256(content).hexdigest()
+    """SHA-256 of the PDF's TEXT (not its bytes).
+
+    Why text: the same DRHP saved by a different program (e.g. opened and re-saved
+    in Preview) has different BYTES but the same text. Hashing the bytes would
+    miss that duplicate; hashing the text catches it.
+    The same text always gives the same 64 characters; any change gives a different one.
+    """
+    reader = PdfReader(io.BytesIO(content))
+    text = "\n".join(page.extract_text() or "" for page in reader.pages)
+    text = re.sub(r"\s+", " ", text).strip()  # ignore spacing differences
+    return FINGERPRINT_VERSION + hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def stored_fingerprint(name):
+    """The saved fingerprint of a DRHP. Old (byte-based) ones are recomputed once."""
+    fp_file = drhp_dir(name) / "fingerprint.txt"
+    fp = fp_file.read_text().strip() if fp_file.exists() else ""
+    if not fp.startswith(FINGERPRINT_VERSION):
+        fp = fingerprint(pdf_path(name).read_bytes())
+        fp_file.write_text(fp)
+    return fp
 
 
 def find_by_fingerprint(fp):
     """Name of the DRHP in the library with this fingerprint, or None."""
     for name in list_drhps():
-        fp_file = drhp_dir(name) / "fingerprint.txt"
-        if fp_file.exists() and fp_file.read_text().strip() == fp:
+        if stored_fingerprint(name) == fp:
             return name
     return None
 
