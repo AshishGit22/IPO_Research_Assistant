@@ -65,12 +65,12 @@ def build_keyword_index(store):
 
 
 if __name__ == "__main__":
-    from rag.vector_store import load_vector_store
+    from rag.library import load_active
 
     question = sys.argv[1] if len(sys.argv) > 1 else "Total Non-Current Assets"
     print(f"Tokens: {tokenize(question)}\n")
 
-    keyword_index = build_keyword_index(load_vector_store())
+    keyword_index = build_keyword_index(load_active())
     print(f"Keyword index over {len(keyword_index.chunks)} chunks. Top 5 for: {question!r}\n")
     for doc, score in keyword_index.search(question, k=5):
         m = doc.metadata

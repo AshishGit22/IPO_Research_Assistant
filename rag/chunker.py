@@ -28,7 +28,7 @@ from collections import Counter
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from config import ADD_SECTION_HEADERS, CHUNK_OVERLAP, CHUNK_SIZE, PDF_DIR
+from config import ADD_SECTION_HEADERS, CHUNK_OVERLAP, CHUNK_SIZE, LIBRARY_DIR
 
 # What we put between two pages when joining them. A line break means the
 # splitter treats a page break like an ordinary line break.
@@ -166,9 +166,9 @@ if __name__ == "__main__":
     # config.py you compare the same text each time. Change this number freely.
     SAMPLE_PAGE = 50
 
-    pdf_files = sorted(PDF_DIR.glob("*.pdf"))
+    pdf_files = sorted(LIBRARY_DIR.glob("*/*.pdf"))  # the PDFs in the DRHP library
     if not pdf_files:
-        print(f"No PDFs found in {PDF_DIR}. Put a DRHP PDF there first.")
+        print(f"No PDFs found in {LIBRARY_DIR}. Add one: python build_index.py path/to/drhp.pdf")
     else:
         pages = load_pdf(pdf_files[0])
         chunks = chunk_pages(pages)

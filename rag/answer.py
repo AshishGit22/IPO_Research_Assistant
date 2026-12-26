@@ -84,11 +84,11 @@ def answer_question(question, store, k=TOP_K):
 if __name__ == "__main__":
     import sys
 
-    from rag.vector_store import load_vector_store
+    from rag.library import load_active
 
     question = " ".join(sys.argv[1:]) or "What is the promoter shareholding before the offer?"
 
-    store = load_vector_store()  # run build_index.py first if this fails
+    store = load_active()
     result = answer_question(question, store)
 
     print(f"Question: {question}\n")

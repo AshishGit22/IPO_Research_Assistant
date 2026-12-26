@@ -17,7 +17,7 @@ from pathlib import Path
 from langchain_core.documents import Document
 from pypdf import PdfReader
 
-from config import PDF_DIR
+from config import LIBRARY_DIR, PDF_DIR
 
 
 def load_pdf(pdf_path):
@@ -57,9 +57,9 @@ def load_all_pdfs(folder=PDF_DIR):
 # Quick self-test: python -m rag.load_pdf
 # ---------------------------------------------------------------------------
 if __name__ == "__main__":
-    pdf_files = sorted(PDF_DIR.glob("*.pdf"))
+    pdf_files = sorted(LIBRARY_DIR.glob("*/*.pdf"))  # the PDFs in the DRHP library
     if not pdf_files:
-        print(f"No PDFs found in {PDF_DIR}. Put a DRHP PDF there first.")
+        print(f"No PDFs found in {LIBRARY_DIR}. Add one: python build_index.py path/to/drhp.pdf")
     else:
         first_pdf = pdf_files[0]
         total_pages = len(PdfReader(first_pdf).pages)

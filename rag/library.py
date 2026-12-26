@@ -139,6 +139,15 @@ def add_drhp(filename, content):
     return name, False
 
 
+def load_active():
+    """Load the ACTIVE DRHP's index (used by the test blocks of the rag/ files)."""
+    name = get_active()
+    if name is None:
+        raise SystemExit("The DRHP library is empty. Add one: python build_index.py path/to/drhp.pdf")
+    print(f"Using the active DRHP: {name}")
+    return load_drhp(name)
+
+
 def load_drhp(name):
     """Load one DRHP's saved index (a few seconds, no rebuild)."""
     if name not in list_drhps():

@@ -94,10 +94,10 @@ def retrieve(store, question, k=TOP_K, mode=SEARCH_MODE, use_reranker=USE_RERANK
 
 
 if __name__ == "__main__":
-    from rag.vector_store import load_vector_store
+    from rag.library import load_active
 
     question = sys.argv[1] if len(sys.argv) > 1 else "Total Non-Current Assets as at March 31, 2025"
-    store = load_vector_store()
+    store = load_active()
 
     for mode in ("semantic", "hybrid"):
         print(f"\n{mode.upper()} top 5 for: {question!r}")

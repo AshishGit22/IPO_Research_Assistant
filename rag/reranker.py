@@ -44,10 +44,11 @@ def rerank(question, results, k):
 
 
 if __name__ == "__main__":
-    from rag.vector_store import load_vector_store, search
+    from rag.library import load_active
+    from rag.vector_store import search
 
     question = sys.argv[1] if len(sys.argv) > 1 else "What were Jio's Total Non-Current Assets as at March 31, 2025?"
-    store = load_vector_store()
+    store = load_active()
 
     candidates = search(store, question, k=30)
     print(f"FAISS top 5 (of 30 candidates) for: {question!r}")
