@@ -30,6 +30,7 @@ INDEX_DIR = DATA_DIR / "index"  # build_index.py saves the FAISS index here
 # ---------------------------------------------------------------------------
 CHUNK_SIZE = 1200     # max characters per chunk
 CHUNK_OVERLAP = 200   # characters shared between neighbouring chunks
+ADD_SECTION_HEADERS = False  # v6: start each chunk with "Section: <heading>" (needs a rebuild)
 
 # ---------------------------------------------------------------------------
 # Embeddings (Step 6) — runs locally, no API key needed

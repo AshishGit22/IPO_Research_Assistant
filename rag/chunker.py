@@ -3,7 +3,8 @@ rag/chunker.py — ONE job: split PDF pages into smaller, overlapping chunks.
 
 Input : list of page Documents (from load_pdf.py)
 Output: list of chunk Documents, each with metadata:
-        {"source": "Jio DRHP.pdf", "page_start": 50, "page_end": 51}
+        {"source": "Jio DRHP.pdf", "page_start": 50, "page_end": 51,
+         "section": "OUR BUSINESS"}
 
 How it works ("join pages, then split"):
   1. For each PDF, join all its pages into ONE long text, and remember
@@ -12,16 +13,22 @@ How it works ("join pages, then split"):
      overlap also works across page breaks (no sentence is lost there).
   3. For each chunk, use its start and end positions to find which
      page(s) it came from. Most chunks are on one page; some span two.
+  4. (v6) Section headers: find the most recent heading before each chunk
+     (an ALL-CAPS line like "SUMMARY FINANCIAL INFORMATION") and put it on the
+     chunk's first line, so a chunk of bare table rows still says what it is about.
 
 Settings (CHUNK_SIZE, CHUNK_OVERLAP) live in config.py.
 
 Test on its own:  python -m rag.chunker
 """
 
+import re
+from collections import Counter
+
 from langchain_core.documents import Document
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from config import CHUNK_OVERLAP, CHUNK_SIZE, PDF_DIR
+from config import ADD_SECTION_HEADERS, CHUNK_OVERLAP, CHUNK_SIZE, PDF_DIR
 
 # What we put between two pages when joining them. A line break means the
 # splitter treats a page break like an ordinary line break.
@@ -59,7 +66,51 @@ def join_pages(pages):
     return PAGE_JOINER.join(parts), page_starts
 
 
-def chunk_pages(pages, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP):
+# A line that appears more often than this is a running page header
+# (e.g. "JIO PLATFORMS LIMITED" on 105 pages), not a real section heading.
+MAX_HEADING_REPEATS = 5
+
+
+def looks_like_heading(line):
+    """True for short, ALL-CAPS lines such as "SUMMARY FINANCIAL INFORMATION"."""
+    text = line.strip()
+    if not 6 <= len(text) <= 90:
+        return False
+    letters = [c for c in text if c.isalpha()]
+    if len(letters) < 5:
+        return False
+    if sum(c.isupper() for c in letters) / len(letters) < 0.9:  # (almost) all capitals
+        return False
+    words = re.findall(r"[A-Za-z]{2,}", text)
+    return len(words) >= 2 and any(len(w) >= 5 for w in words)  # real words, not codes
+
+
+def find_headings(combined_text):
+    """Return a list of (position, heading) for every real heading, in order."""
+    lines = []  # (position, stripped line)
+    position = 0
+    for line in combined_text.split("\n"):
+        if looks_like_heading(line):
+            lines.append((position, line.strip()))
+        position += len(line) + 1  # +1 for the "\n" that split() removed
+
+    counts = Counter(heading for _pos, heading in lines)
+    return [(pos, h) for pos, h in lines if counts[h] <= MAX_HEADING_REPEATS]
+
+
+def find_section(position, headings):
+    """The last heading at or before this position (or "" if none yet)."""
+    section = ""
+    for heading_position, heading in headings:
+        if heading_position <= position:
+            section = heading
+        else:
+            break
+    return section
+
+
+def chunk_pages(pages, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP,
+                add_section_headers=ADD_SECTION_HEADERS):
     """Split page Documents into chunk Documents with page_start / page_end."""
     splitter = RecursiveCharacterTextSplitter(
         chunk_size=chunk_size,
@@ -78,18 +129,27 @@ def chunk_pages(pages, chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP):
     all_chunks = []
     for source, source_pages in pages_by_source.items():
         combined_text, page_starts = join_pages(source_pages)
+        headings = find_headings(combined_text)
         pieces = splitter.split_documents([Document(page_content=combined_text)])
 
         for piece in pieces:
             start = piece.metadata["start_index"]
             end = start + len(piece.page_content) - 1  # position of the last character
+            section = find_section(start, headings)
+
+            # The header goes in the BODY, because search only reads the body.
+            text = piece.page_content
+            if add_section_headers and section:
+                text = f"Section: {section}\n{text}"
+
             all_chunks.append(
                 Document(
-                    page_content=piece.page_content,
+                    page_content=text,
                     metadata={
                         "source": source,
                         "page_start": find_page(start, page_starts),
                         "page_end": find_page(end, page_starts),
+                        "section": section,  # also kept here, for display/filters later
                     },
                 )
             )

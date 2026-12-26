@@ -29,7 +29,7 @@ from rag.vector_store import load_vector_store
 QUESTIONS_FILE = Path(__file__).parent / "questions.csv"
 
 # The k values to report. TOP_K (what the app really uses) is always included.
-K_VALUES = sorted({1, 4, 8, TOP_K})
+K_VALUES = sorted({1, 4, 8, 15, TOP_K})
 
 
 def load_questions(path=QUESTIONS_FILE):
