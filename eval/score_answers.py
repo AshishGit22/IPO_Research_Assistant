@@ -20,11 +20,11 @@ Run from the project root:
 
 import time
 
-from config import TOP_K
+from config import EVAL_DRHP, TOP_K
 from eval.score_retrieval import chunk_covers, load_questions, parse_pages
 from rag.answer import answer_question
 from rag.hybrid import retrieve
-from rag.vector_store import load_vector_store
+from rag.library import load_drhp
 
 QUESTIONS_PER_TYPE = 2   # 2 number + 2 text + 2 not_found = 6 Gemini calls. None = all.
 PAUSE_SECONDS = 5        # wait between Gemini calls (free tier rate limit)
@@ -76,7 +76,7 @@ if __name__ == "__main__":
     questions = pick_questions(load_questions())
     print(f"Scoring {len(questions)} questions (Gemini calls: {len(questions)}) ...\n")
 
-    store = load_vector_store()
+    store = load_drhp(EVAL_DRHP)  # the questions are about this DRHP, whichever is active
     passes = 0
     failures = []
 

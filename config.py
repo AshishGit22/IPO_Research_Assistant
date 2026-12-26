@@ -22,8 +22,16 @@ from dotenv import load_dotenv
 PROJECT_ROOT = Path(__file__).parent
 
 DATA_DIR = PROJECT_ROOT / "data"
-PDF_DIR = DATA_DIR / "pdfs"     # put DRHP PDFs here
-INDEX_DIR = DATA_DIR / "index"  # build_index.py saves the FAISS index here
+
+# v6: the DRHP library. One folder per DRHP, each with its PDF and its own index:
+#     data/library/Jio DRHP/Jio DRHP.pdf  +  data/library/Jio DRHP/index/
+LIBRARY_DIR = DATA_DIR / "library"
+EVAL_DRHP = "Jio DRHP"  # the eval questions are about this DRHP
+
+# Old layout (v1-v5): one shared folder of PDFs and one index. Only used to
+# copy existing data into the library (python -m rag.library migrate).
+PDF_DIR = DATA_DIR / "pdfs"
+INDEX_DIR = DATA_DIR / "index"
 
 # ---------------------------------------------------------------------------
 # Chunking (Step 5)

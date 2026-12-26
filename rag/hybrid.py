@@ -30,15 +30,15 @@ from rag.keyword_search import build_keyword_index
 from rag.reranker import rerank
 from rag.vector_store import search
 
-# The BM25 index is built once per store and reused (like @st.cache_resource).
-_keyword_indexes = {}
-
-
 def get_keyword_index(store):
-    """Build the BM25 index the first time it is needed for this store, then reuse it."""
-    if id(store) not in _keyword_indexes:
-        _keyword_indexes[id(store)] = build_keyword_index(store)
-    return _keyword_indexes[id(store)]
+    """Build the BM25 index the first time it is needed for this store, then reuse it.
+
+    It is saved ON the store object itself, so a NEW store (e.g. after switching
+    DRHP) always gets its own fresh BM25 index, never an old one.
+    """
+    if not hasattr(store, "keyword_index"):
+        store.keyword_index = build_keyword_index(store)
+    return store.keyword_index
 
 
 def rrf_merge(result_lists, k, rrf_k=RRF_K):

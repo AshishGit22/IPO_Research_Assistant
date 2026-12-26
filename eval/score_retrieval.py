@@ -22,9 +22,9 @@ import sys
 import time
 from pathlib import Path
 
-from config import SEARCH_MODE, TOP_K, USE_RERANKER
+from config import EVAL_DRHP, SEARCH_MODE, TOP_K, USE_RERANKER
 from rag.hybrid import retrieve
-from rag.vector_store import load_vector_store
+from rag.library import load_drhp
 
 QUESTIONS_FILE = Path(__file__).parent / "questions.csv"
 
@@ -103,7 +103,7 @@ if __name__ == "__main__":
     print(f"Loaded {len(questions)} questions. Search mode: {mode}"
           f"{' + reranker' if use_reranker else ''}. Top {max(K_VALUES)} chunks ...\n")
 
-    store = load_vector_store()
+    store = load_drhp(EVAL_DRHP)  # the questions are about this DRHP, whichever is active
     start_time = time.time()
     ranks, misses = score_retrieval(store, questions, mode=mode, use_reranker=use_reranker)
     seconds_per_question = (time.time() - start_time) / len(ranks)

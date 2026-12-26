@@ -1,8 +1,8 @@
 """
 ask.py — ENTRY POINT: chat with the DRHP in the terminal.
 
-Run (after python build_index.py):
-    python ask.py
+Run:
+    python ask.py      (chats with the ACTIVE DRHP in the library, see rag/library.py)
 
 Type a question and press Enter. Type "exit" (or press Ctrl+C) to quit.
 
@@ -10,9 +10,8 @@ Like build_index.py, this file contains no RAG logic of its own.
 It loads the index ONCE, then calls answer_question() for every question.
 """
 
-from config import INDEX_DIR
 from rag.answer import answer_question
-from rag.vector_store import load_vector_store
+from rag.library import get_active, load_drhp
 
 EXIT_WORDS = {"exit", "quit", "q"}
 
@@ -27,12 +26,13 @@ def print_result(result):
 
 
 def main():
-    if not (INDEX_DIR / "index.faiss").exists():
-        raise SystemExit("No index found. Run  python build_index.py  first.")
+    name = get_active()
+    if name is None:
+        raise SystemExit("The DRHP library is empty. Run  python -m rag.library migrate  first.")
 
-    print("Loading the index (one time) ...")
-    store = load_vector_store()
-    print('Ready! Ask a question about the DRHP. Type "exit" to quit.\n')
+    print(f"Loading {name} (one time) ...")
+    store = load_drhp(name)
+    print(f'Ready! Ask a question about {name}. Type "exit" to quit.\n')
 
     while True:
         try:
